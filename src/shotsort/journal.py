@@ -22,7 +22,11 @@ def record(moves: list[Move], journal: Path = JOURNAL_FILE) -> None:
     journal.parent.mkdir(parents=True, exist_ok=True)
     entry = {
         "timestamp": datetime.now().isoformat(timespec="seconds"),
-        "moves": [{"source": m.source, "destination": m.destination} for m in moves],
+        # Undo can run from a different working directory.
+        "moves": [
+            {"source": str(Path(m.source).absolute()), "destination": str(Path(m.destination).absolute())}
+            for m in moves
+        ],
     }
     with journal.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")

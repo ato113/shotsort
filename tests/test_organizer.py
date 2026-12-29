@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from shotsort import organizer
+from shotsort import journal, organizer
 
 
 def make_image(path: Path, when: datetime | None = None) -> None:
@@ -60,6 +60,26 @@ def test_apply_and_undo_round_trip(tmp_path):
 
     organizer.undo(done)
     assert original.exists()
+
+
+def test_undo_from_another_directory_uses_the_recorded_location(tmp_path, monkeypatch):
+    original = tmp_path / "Screenshot_1.png"
+    make_image(original)
+    log = tmp_path / "journal.jsonl"
+    monkeypatch.chdir(tmp_path)
+    done = organizer.apply(organizer.plan(Path("."), use_ocr=False))
+    journal.record(done, log)
+
+    other = tmp_path / "other"
+    other.mkdir()
+    unrelated = other / Path(done[0].destination).name
+    unrelated.write_bytes(b"unrelated")
+    monkeypatch.chdir(other)
+    batch = journal.last_batch(log)
+    organizer.undo([journal.Move(**entry) for entry in batch["moves"]])
+
+    assert original.exists()
+    assert unrelated.read_bytes() == b"unrelated"
 
 
 def test_running_twice_is_safe(tmp_path):
